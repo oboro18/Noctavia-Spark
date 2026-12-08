@@ -96,7 +96,7 @@ h3::after{content:"";flex:1;height:1px;background:var(--line)}
 <div class="app">
 <header class="rail">
   <div class="brand"><h1><b>Noctavia</b> Spark</h1><p>Lightning flipbook generator</p></div>
-  <div class="meta"><span><em>6</em> lightning modes</span><span>Sprite sheet / Loop / Video</span><span>動く雷をスプライトにする</span></div>
+  <div class="meta"><span><em>9</em> lightning modes</span><span>Sprite sheet / Loop / Video</span><span>動く雷をスプライトにする</span></div>
 </header>
 <section class="stage">
   <div class="bar">
@@ -104,6 +104,8 @@ h3::after{content:"";flex:1;height:1px;background:var(--line)}
       <button data-v="0" class="on">カラー</button><button data-v="2">アルファ</button><button data-v="1">加算（黒背景）</button></div></span>
     <span class="grp"><span class="lbl">Back</span><div class="seg" id="segBg">
       <button data-v="1" class="on">チェック</button><button data-v="0">黒</button><button data-v="2">グレー</button></div></span>
+    <span class="grp"><span class="lbl">Mouse</span><div class="seg" id="segMouse">
+      <button data-v="0">なし</button><button data-v="1" class="on">位置を決める</button></div></span>
     <span class="grp" style="margin-left:auto"><span class="lbl">Edit</span><div class="seg"><button id="undo" title="Ctrl+Z">元に戻す</button><button id="redo" title="Ctrl+Shift+Z">やり直す</button></div></span>
   </div>
   <div class="view"><div class="frame"><i></i>
@@ -173,12 +175,13 @@ void main(){
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uLine, uG1, uG2, uG3;
-uniform vec3 uCore, uGlowC; uniform float uGlow, uFlash, uHot; uniform int uMode, uBg;
+uniform vec3 uCore, uGlowC, uCool; uniform float uGlow, uFlash, uHot, uCoolK; uniform int uMode, uBg;
 void main(){
   vec4 L = texture(uLine, vUv);
   float core = L.g, soft = L.r;
   float g = texture(uG1, vUv).r * 0.55 + texture(uG2, vUv).r * 0.35 + texture(uG3, vUv).r * 0.3;
-  vec3 prem = uCore * min(core, 1.0) + mix(uGlowC, uCore, uHot) * soft * 0.35 + uGlowC * g * uGlow + uGlowC * uFlash;
+  vec3 gc = mix(uGlowC, uCool, uCoolK * (1.0 - smoothstep(0.05, 0.6, soft + g)));
+  vec3 prem = uCore * min(core, 1.0) + mix(gc, uCore, uHot) * soft * 0.35 + gc * g * uGlow + uGlowC * uFlash;
   float a = clamp(max(max(prem.r, prem.g), prem.b), 0.0, 1.0);
   vec4 col;
   if(uMode == 2) col = vec4(vec3(a), 1.0);
@@ -219,8 +222,8 @@ async function encodePNG(w, h, rgba){
 
 
 /* ---------- parameters ---------- */
-const MODES = ['落雷', '電弧（2点の間）', 'プラズマ（放射）', '電撃リング', '地面を這う電気', 'チェインライトニング'];
-const SECTIONS = [['shape', 'Shape', '形と位置'], ['branch', 'Branch', 'ギザギザと枝分かれ'], ['time', 'Timing', '時間の流れ'], ['look', 'Look', '見た目']];
+const MODES = ['落雷', '電弧（2点の間）', 'プラズマ（放射）', '電撃リング', '地面を這う電気', 'チェインライトニング', '線に沿って帯電（剣など）', '電気の球', '画像の輪郭に沿う電気'];
+const SECTIONS = [['shape', 'Shape', '形と位置'], ['branch', 'Branch', 'ギザギザと枝分かれ'], ['time', 'Timing', '時間の流れ'], ['detail', 'Detail', 'ディテール'], ['spark', 'Sparks', '火花と着弾'], ['look', 'Look', '見た目']];
 const P = [
   ['mode', '種類', 'shape', 'sel', MODES, 0],
   ['ax', '始点 X（中心）', 'shape', 0, 1, 0.01, 0.5],
@@ -249,9 +252,24 @@ const P = [
   ['core', '芯の色', 'look', 'color', null, '#f4f0ff'],
   ['gcol', 'グローの色', 'look', 'color', null, '#6f8cff'],
   ['flash', '空が光る（閃光）', 'look', 0, 0.6, 0.01, 0.0],
+  ['cool', '冷える色の強さ', 'look', 0, 1, 0.01, 0.35],
+  ['ccol', '冷えたときの色', 'look', 'color', null, '#2a2cff'],
+  ['bead', '明るさのムラ（数珠状）', 'detail', 0, 1, 0.01, 0.35],
+  ['wvar', '太さのムラ', 'detail', 0, 1, 0.01, 0.35],
+  ['ghost', '残像', 'detail', 0, 0.9, 0.01, 0.0],
+  ['coreR', '中心の光の大きさ（球）', 'detail', 0, 0.2, 0.002, 0.06],
+  ['sparks', '火花の量', 'spark', 0, 1, 0.01, 0.0],
+  ['sgrav', '火花の重さ（重力）', 'spark', 0, 3, 0.01, 1.2],
+  ['sspeed', '火花の飛ぶ速さ', 'spark', 0.1, 2, 0.01, 0.7],
+  ['slife', '火花の寿命（秒）', 'spark', 0.1, 1.5, 0.01, 0.45],
+  ['impact', '着弾の強さ（落雷）', 'spark', 0, 1, 0.01, 0.0],
+  ['imX', '画像の位置 X', 'shape', 0, 1, 0.01, 0.5],
+  ['imY', '画像の位置 Y', 'shape', 0, 1, 0.01, 0.5],
+  ['imS', '画像の大きさ', 'shape', 0.1, 1, 0.01, 0.7],
 ];
 const DEF = Object.fromEntries(P.map(p => [p[0], p[p.length - 1]]));
-Object.assign(DEF, {seed: 7, fRes: 256, count2: 36, start: 0, every: 1, oColor: true, oAdd: false, oAlpha: false, oLoop: false, loopF: 0.25, vidSec: 3, vidBg: 0});
+Object.assign(DEF, {mouse: 1, oVar: false,
+  seed: 7, fRes: 256, count2: 36, start: 0, every: 1, oColor: true, oAdd: false, oAlpha: false, oLoop: false, loopF: 0.25, vidSec: 3, vidBg: 0});
 const PRESETS = [
   ['strike', '落雷', 'lightning strike', {}],
   ['arc', '電弧', 'electric arc', {mode: 1, ax: 0.1, ay: 0.5, bx: 0.9, by: 0.5, count: 3, jag: 0.5, branch: 0.25, blen: 0.4, fps: 15, flicker: 0.6, width: 2.5, glow: 1.5, gcol: '#5aa0ff'}],
@@ -259,7 +277,12 @@ const PRESETS = [
   ['ring', '電撃リング', 'electric ring', {mode: 3, ax: 0.5, ay: 0.5, radius: 0.33, count: 2, jag: 0.5, branch: 0.3, blen: 0.3, fps: 15, flicker: 0.5, width: 2.2, glow: 1.6, gcol: '#4fd6ff'}],
   ['crawl', '地面を這う電気', 'surface crawl', {mode: 4, ax: 0.5, ay: 0.5, radius: 0.45, jag: 0.7, branch: 0.55, blen: 0.7, depth: 2, leaderT: 0.6, decay: 0.5, width: 1.8, taper: 0.8, glow: 1.4, gcol: '#7a9cff'}],
   ['chain', 'チェインライトニング', 'chain lightning', {mode: 5, count: 5, jag: 0.55, branch: 0.25, blen: 0.35, leaderT: 0.12, decay: 0.35, fps: 20, flicker: 0.5, width: 2.6, glow: 1.6, gcol: '#ffd84a', core: '#fffbe8'}],
-  ['magic', '魔法の雷（紫）', 'arcane bolt', {gcol: '#a64dff', core: '#fff0ff', glow: 1.9, flash: 0.12, branch: 0.45, depth: 2}],
+  ['magic', '魔法の雷（紫）', 'arcane bolt', {gcol: '#a64dff', core: '#fff0ff', glow: 1.9, flash: 0.12, branch: 0.45, depth: 2, ccol: '#3a0a80'}],
+  ['spider', '雲間放電', 'cloud spider', {mode: 0, ax: 0.03, ay: 0.72, bx: 0.97, by: 0.62, jag: 0.8, branch: 0.95, blen: 0.9, depth: 2, leaderT: 0.6, decay: 0.35, restrike: 1, width: 2.2, taper: 0.8, glow: 1.5, flash: 0.15, bead: 0.5}],
+  ['impact', '落雷＋着弾', 'strike impact', {impact: 0.8, sparks: 0.7, flash: 0.1, bead: 0.4, wvar: 0.4}],
+  ['sword', '帯電する剣', 'charged blade', {mode: 6, ax: 0.2, ay: 0.2, bx: 0.8, by: 0.8, count: 7, radius: 0.05, jag: 0.6, branch: 0.3, blen: 0.3, fps: 20, flicker: 0.6, width: 1.8, glow: 1.6, gcol: '#58b8ff', sparks: 0.3, sgrav: 0.6}],
+  ['ball', '電気の球', 'plasma orb', {mode: 7, ax: 0.5, ay: 0.5, radius: 0.3, count: 10, jag: 0.5, branch: 0.2, blen: 0.3, fps: 14, flicker: 0.6, width: 1.8, glow: 1.8, gcol: '#9a7dff', core: '#ffffff', coreR: 0.07}],
+  ['outline', '画像の輪郭', 'outline crawl', {mode: 8, count: 10, radius: 0.06, jag: 0.6, branch: 0.2, blen: 0.3, fps: 18, flicker: 0.6, width: 1.6, glow: 1.6, gcol: '#5fd0ff'}],
 ];
 let st = Object.assign({}, DEF); let lastSnap = null;
 try { const sv = JSON.parse(localStorage.getItem('noctavia-spark') || 'null'); if(sv) Object.assign(st, sv); } catch(e){}
@@ -341,6 +364,30 @@ function stepped(r, A, B, opts = {}){
   return {segs, steps: Math.max(1, connect >= 0 ? connect : s)};
 }
 
+function vn2(x, y){
+  const h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+// sparks: spawned in bursts at (time, point); motion is analytic so any frame can be drawn
+function sparkSegs(bursts, t, out){
+  if(st.sparks <= 0) return;
+  for(const [t0, P, n, seed, up] of bursts){
+    const e = t - t0; if(e < 0 || e > st.slife * 1.6) continue;
+    const r = rng(seed); const cnt = Math.round(n * st.sparks);
+    for(let i = 0; i < cnt; i++){
+      const ang = up ? Math.PI / 2 + (r() - 0.5) * 2.6 : r() * Math.PI * 2;
+      const sp = st.sspeed * (0.25 + 0.75 * r()), life = st.slife * (0.4 + 0.8 * r());
+      if(e > life) continue;
+      const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, g = -st.sgrav;
+      const pos = tt => [P[0] + vx * tt, P[1] + vy * tt + 0.5 * g * tt * tt];
+      const a = pos(Math.max(e - 0.025, 0)), b = pos(e);
+      out.push([a, b, 0.5 + r() * 0.4, 1.2 * (1 - e / life)]);
+    }
+  }
+}
+let imgEdge = null;
 /* ---------- build the frame: list of segments with brightness at time t ---------- */
 let cache = {};
 function strikeAt(t){
@@ -370,6 +417,18 @@ function strikeAt(t){
     const thick = lt >= Tc && s.lv === 0 ? 1.4 : 1;
     out.push([s.a, s.b, s.w * thick, b]);
   }
+  if(lt >= Tc && st.impact > 0){
+    const e = lt - Tc, B = g.segs[g.segs.length - 1].b, ri = rng(st.seed * 31 + cyc * 17 + Math.floor(lt * st.fps));
+    const fade = Math.exp(-e / (st.decay * 1.2));
+    out.push([B, [B[0] + 0.0001, B[1]], 9 * st.impact * fade + 2, 1.5 * fade]);
+    for(let k = 0; k < Math.round(4 + 6 * st.impact); k++){
+      const ang = (ri() - 0.5) * Math.PI * 0.95 + (ri() < 0.5 ? 0 : Math.PI), L = 0.04 + 0.16 * st.impact * ri();
+      const E = [B[0] + Math.cos(ang) * L, B[1] + Math.abs(Math.sin(ang)) * L * 0.25];
+      const pts = mdPath(ri, B, E, st.jag, 4);
+      for(let i = 0; i < pts.length - 1; i++) out.push([pts[i], pts[i + 1], 0.55 * (1 - i / pts.length), 0.9 * fade]);
+    }
+  }
+  if(st.sparks > 0 && g.segs.length){ const B = g.segs[g.segs.length - 1].b; sparkSegs([[cyc * per + Tc, B, 40, st.seed * 7 + cyc, true]], t, out); }
   let flash = 0;
   if(lt >= Tc){ const e = lt - Tc; flash = Math.exp(-e / (st.decay * 0.5)); for(const k of rs) if(e > k) flash = Math.max(flash, Math.exp(-(e - k) / (st.decay * 0.35)) * 0.8); }
   return {segs: out, flash};
@@ -378,9 +437,10 @@ function arcSet(t, build){
   const f = Math.floor(t * st.fps);
   const r = rng(st.seed * 977 + f * 131);
   const segs = [];
-  build(r, segs, f);
+  const extra = [];
+  build(r, segs, f, extra);
   const fl = 1 - st.flicker * 0.6 * r();
-  return {segs: segs.map(s => [s.a, s.b, s.w, s.lvB * fl]), flash: 0};
+  return {segs: segs.map(s => [s.a, s.b, s.w, s.lvB * fl]).concat(extra), flash: 0};
 }
 function mkArc(r, segs, A, B, strands, mainW){
   const depth = Math.round(4 + st.detail * 3);
@@ -397,7 +457,10 @@ function mkArc(r, segs, A, B, strands, mainW){
 function frameAt(t){
   const m = st.mode;
   if(m === 0) return strikeAt(t);
-  if(m === 1) return arcSet(t, (r, segs) => mkArc(r, segs, [st.ax, st.ay], [st.bx, st.by], st.count, 1));
+  if(m === 1) return arcSet(t, (r, segs, f, extra) => {
+    mkArc(r, segs, [st.ax, st.ay], [st.bx, st.by], st.count, 1);
+    if(st.sparks > 0){ const bs = []; for(let k = 0; k < 6; k++){ const tk = (f - k) / st.fps; bs.push([tk, [st.ax, st.ay], 6, st.seed + (f - k) * 3, false], [tk, [st.bx, st.by], 6, st.seed + (f - k) * 3 + 1, false]); } sparkSegs(bs, t, extra); }
+  });
   if(m === 2) return arcSet(t, (r, segs, f) => {
     const C = [st.ax, st.ay];
     for(let k = 0; k < st.count; k++){
@@ -453,12 +516,68 @@ function frameAt(t){
     }
     return {segs: out, flash: 0};
   }
+  if(m === 6) return arcSet(t, (r, segs, f, extra) => {
+    // arcs hopping along the line A-B, bulging outward like a charged blade
+    const A = [st.ax, st.ay], B = [st.bx, st.by], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const P = u => [A[0] + dx * u, A[1] + dy * u];
+    for(let k = 0; k < st.count; k++){
+      const u1 = r() * 0.9, u2 = Math.min(1, u1 + 0.05 + 0.25 * r()), side = r() < 0.5 ? -1 : 1, bulge = st.radius * (0.4 + r());
+      const p1 = P(u1), p2 = P(u2), mid = P((u1 + u2) / 2); mid[0] += nx * side * bulge; mid[1] += ny * side * bulge;
+      const pts = mdPath(r, p1, mid, st.jag * 0.8, 3).concat(mdPath(r, mid, p2, st.jag * 0.8, 3).slice(1));
+      const start = segs.length;
+      pushPath(segs, pts, 0, k ? 0.7 : 1, 0, k, false); addBranches(r, segs, pts, 0, 0.7, 0, k);
+      for(let i = start; i < segs.length; i++) segs[i].lvB = segs[i].lv ? 0.6 : 1;
+    }
+    // faint charge along the whole line
+    const glowPts = mdPath(r, A, B, st.jag * 0.15, 5); for(let i = 0; i < glowPts.length - 1; i++) segs.push({a: glowPts[i], b: glowPts[i + 1], w: 0.8, lv: 1, lvB: 0.55});
+    if(st.sparks > 0){ const bs = []; for(let k = 0; k < 8; k++){ const fk = f - k, rr = rng(st.seed * 13 + fk); bs.push([fk / st.fps, P(rr()), 3, st.seed + fk * 5, false]); } sparkSegs(bs, t, extra); }
+  });
+  if(m === 7) return arcSet(t, (r, segs, f, extra) => {
+    const C = [st.ax, st.ay], R = st.radius;
+    const rv = () => { const z = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - z * z); return [q * Math.cos(a), q * Math.sin(a), z]; };
+    for(let k = 0; k < st.count; k++){
+      const p = rv(), q = rv(), pts = [];
+      const steps = 14;
+      for(let i = 0; i <= steps; i++){
+        const u = i / steps; let v = [p[0] * (1 - u) + q[0] * u, p[1] * (1 - u) + q[1] * u, p[2] * (1 - u) + q[2] * u];
+        const n = Math.hypot(v[0], v[1], v[2]) || 1; v = v.map(c => c / n);
+        const j = 1 + (r() - 0.5) * st.jag * 0.12;
+        pts.push([C[0] + v[0] * R * j, C[1] + v[1] * R * j]);
+      }
+      const fine = []; for(let i = 0; i < pts.length - 1; i++){ const sp = mdPath(r, pts[i], pts[i + 1], st.jag, 2); if(i) sp.shift(); fine.push(...sp); }
+      const start = segs.length;
+      pushPath(segs, fine, 0, k % 3 ? 0.6 : 1, 0, k, false); addBranches(r, segs, fine, 0, 0.6, 0, k);
+      for(let i = start; i < segs.length; i++) segs[i].lvB = segs[i].lv ? 0.55 : (k % 3 ? 0.65 : 1);
+      // a strand from the core to the surface now and then
+      if(r() < 0.35){ const s = mdPath(r, C, pts[Math.floor(r() * pts.length)], st.jag, 4); const s0 = segs.length; pushPath(segs, s, 0, 0.6, 0, k, true); for(let i = s0; i < segs.length; i++) segs[i].lvB = 0.7; }
+    }
+    if(st.coreR > 0) extra.push([C, [C[0] + 0.0001, C[1]], st.coreR * 512 / st.width, 0.9]);
+  });
+  if(m === 8) return arcSet(t, (r, segs) => {
+    if(!imgEdge || !imgEdge.pts.length) return;
+    const E = imgEdge, asp = E.w / E.h, sw = asp >= 1 ? st.imS : st.imS * asp, sh = asp >= 1 ? st.imS / asp : st.imS;
+    const map = q => [st.imX + (q[0] - 0.5) * sw, st.imY + (q[1] - 0.5) * sh];
+    for(let k = 0; k < st.count * 7; k++){
+      const a = E.pts[Math.floor(r() * E.pts.length)];
+      let best = null;
+      for(let tries = 0; tries < 24; tries++){
+        const b = E.pts[Math.floor(r() * E.pts.length)], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if(d > st.radius * 0.2 / st.imS && d < st.radius / st.imS){ best = b; break; }
+      }
+      if(!best) continue;
+      const pts = mdPath(r, map(a), map(best), st.jag, 4);
+      const start = segs.length;
+      pushPath(segs, pts, 0, k % 2 ? 0.7 : 1, 0, k, false); addBranches(r, segs, pts, 0, 0.6, 0, k);
+      for(let i = start; i < segs.length; i++) segs[i].lvB = segs[i].lv ? 0.55 : 1;
+    }
+  });
   // chain lightning: hops between points over time
   const r0 = rng(st.seed * 29 + 3), pts = [];
   const n = Math.max(2, st.count + 1);
   for(let i = 0; i < n; i++) pts.push([0.12 + 0.76 * (i / (n - 1)) + (r0() - 0.5) * 0.08, 0.25 + 0.5 * r0()]);
-  const per = Math.max(st.loopT, st.leaderT * n + st.decay * 2), lt = t % per;
-  return arcSet(t, (r, segs) => {
+  const per = Math.max(st.loopT, st.leaderT * n + st.decay * 2), lt = t % per, cyc0 = Math.floor(t / per) * per;
+  return arcSet(t, (r, segs, f, extra) => {
+    if(st.sparks > 0) sparkSegs(pts.slice(1).map((p, i) => [cyc0 + (i + 1) * st.leaderT, p, 14, st.seed + i * 11, false]), t, extra);
     for(let i = 0; i < n - 1; i++){
       const t0 = i * st.leaderT; if(lt < t0) break;
       const age = lt - t0, b = age < st.leaderT ? 1.2 : Math.exp(-(age - st.leaderT) / st.decay);
@@ -517,10 +636,23 @@ function fullPass(p, dst, set){
 }
 function bindTex(p, name, tex, unit){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(p.u(name), unit); }
 // render the lightning at time t into dst (null = canvas), output size R
+function collect(t){
+  const fr = frameAt(t); let segs = fr.segs;
+  if(st.ghost > 0){
+    for(let i = 1; i <= 3; i++){ const g = frameAt(t - i / 30).segs, k = Math.pow(st.ghost, i); segs = segs.concat(g.map(s => [s[0], s[1], s[2], s[3] * k])); }
+  }
+  return {segs, flash: fr.flash};
+}
 function renderAt(t, dst, R, mode, bg){
-  const fr = frameAt(t), tg = targets(R);
+  const fr = collect(t), tg = targets(R);
   const data = new Float32Array(fr.segs.length * 6), wpx = st.width / 512;
-  fr.segs.forEach((s, i) => { data.set([s[0][0], s[0][1], s[1][0], s[1][1], Math.max(s[2] * wpx, 0.6 / R), s[3]], i * 6); });
+  const tq = Math.floor(t * 30) * 0.37;
+  fr.segs.forEach((s, i) => {
+    const mx = (s[0][0] + s[1][0]) * 0.5, my = (s[0][1] + s[1][1]) * 0.5;
+    const bk = 1 + st.bead * (vn2(mx * 60 + tq, my * 60) - 0.5) * 1.8;
+    const wk = 1 + st.wvar * (vn2(mx * 18 + 7, my * 18 - tq) - 0.5) * 1.5;
+    data.set([s[0][0], s[0][1], s[1][0], s[1][1], Math.max(s[2] * wpx * wk, 0.6 / R), Math.max(s[3] * bk, 0)], i * 6);
+  });
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   gl.useProgram(PS); gl.bindFramebuffer(gl.FRAMEBUFFER, tg.line.fb); gl.viewport(0, 0, R, R);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -538,7 +670,7 @@ function renderAt(t, dst, R, mode, bg){
   });
   fullPass(PC, dst, () => {
     bindTex(PC, 'uLine', tg.line.tex, 0); bindTex(PC, 'uG1', tg.lv[0][1].tex, 1); bindTex(PC, 'uG2', tg.lv[1][1].tex, 2); bindTex(PC, 'uG3', tg.lv[2][1].tex, 3);
-    gl.uniform3fv(PC.u('uCore'), hex3(st.core)); gl.uniform3fv(PC.u('uGlowC'), hex3(st.gcol));
+    gl.uniform3fv(PC.u('uCore'), hex3(st.core)); gl.uniform3fv(PC.u('uGlowC'), hex3(st.gcol)); gl.uniform3fv(PC.u('uCool'), hex3(st.ccol)); gl.uniform1f(PC.u('uCoolK'), st.cool);
     gl.uniform1f(PC.u('uGlow'), st.glow); gl.uniform1f(PC.u('uFlash'), fr.flash * st.flash); gl.uniform1f(PC.u('uHot'), st.hot);
     gl.uniform1i(PC.u('uMode'), mode); gl.uniform1i(PC.u('uBg'), bg);
   });
@@ -597,17 +729,49 @@ const h3 = (box, t) => { const h = document.createElement('h3'); h.textContent =
     g.appendChild(b);
   }
   note(d, 'プリセットを選んでから、下で好みに調整してね。「別の形にする」で、同じ設定のまま雷の形だけ変えられるよ。');
+  h3(d, 'My presets');
+  const row = document.createElement('div'); row.className = 'row'; row.style.gridTemplateColumns = 'minmax(0,1fr) auto';
+  const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'プリセット名'; inp.setAttribute('aria-label', 'プリセット名');
+  inp.style.cssText = 'background:var(--field);border:0;border-bottom:1px solid var(--line2);padding:5px 6px;min-height:32px;font-size:16px';
+  const sb = document.createElement('button'); sb.className = 'btn'; sb.textContent = '今の設定を保存';
+  row.append(inp, sb); d.appendChild(row);
+  const list = document.createElement('div'); list.id = 'mylist'; d.appendChild(list);
+  sb.onclick = () => { const name = inp.value.trim() || ('プリセット ' + (myPresets().length + 1)); const L = myPresets().filter(x => x.name !== name); L.push({name, st: Object.assign({}, st)}); setMy(L); inp.value = ''; drawMy(); status('保存しました：' + name); };
+}
+function myPresets(){ try { return JSON.parse(localStorage.getItem('noctavia-spark-presets') || '[]'); } catch(e){ return []; } }
+function setMy(L){ try { localStorage.setItem('noctavia-spark-presets', JSON.stringify(L)); } catch(e){ status('保存できませんでした（ブラウザの保存領域）'); } }
+function drawMy(){
+  const list = $('mylist'); list.textContent = '';
+  for(const pr of myPresets()){
+    const r = document.createElement('div'); r.className = 'row'; r.style.gridTemplateColumns = 'minmax(0,1fr) auto auto';
+    const nm = document.createElement('span'); nm.textContent = pr.name; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    const lb = document.createElement('button'); lb.className = 'btn'; lb.textContent = '読み込む';
+    lb.onclick = () => { pushHist(); st = Object.assign({}, DEF, pr.st); cache = {}; bindAll(); save(); status('読み込みました：' + pr.name); };
+    const db = document.createElement('button'); db.className = 'btn'; db.textContent = '削除';
+    db.onclick = () => { setMy(myPresets().filter(x => x.name !== pr.name)); drawMy(); };
+    r.append(nm, lb, db); list.appendChild(r);
+  }
 }
 const markPreset = () => document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', b.dataset.id === st.preset));
-const MODE_USES = {ax: [0, 1, 2, 3, 4], ay: [0, 1, 2, 3, 4], bx: [0, 1], by: [0, 1], radius: [2, 3, 4], count: [1, 2, 3, 4, 5], leaderT: [0, 4, 5], decay: [0, 4, 5], restrike: [0], rgap: [0], fps: [1, 2, 3, 5], loopT: [0, 4, 5], flash: [0, 1, 2, 3, 4, 5]};
+const MODE_USES = {ax: [0, 1, 2, 3, 4, 6, 7], ay: [0, 1, 2, 3, 4, 6, 7], bx: [0, 1, 6], by: [0, 1, 6], radius: [2, 3, 4, 6, 7, 8], count: [1, 2, 3, 4, 5, 6, 7, 8], leaderT: [0, 4, 5], decay: [0, 4, 5], restrike: [0], rgap: [0], fps: [1, 2, 3, 5, 6, 7, 8], loopT: [0, 4, 5], impact: [0], coreR: [7], imX: [8], imY: [8], imS: [8]};
 const rows = {};
 for(const [key, en, jp] of SECTIONS){
   const d = section(en, jp, key !== 'branch' || true);
   for(const p of P) if(p[2] === key) rows[p[0]] = addParam(d, p);
-  if(key === 'shape') note(d, '落雷は始点（上）から終点（地面）へ伸びるよ。電弧は始点と終点の間、プラズマ・リング・地面を這う電気は始点を中心として使うよ。');
+  if(key === 'shape'){
+    note(d, '落雷は始点（上）から終点（地面）へ伸びるよ。電弧・帯電は始点と終点の間、プラズマ・リング・地面を這う電気・電気の球は始点を中心として使うよ。プレビューをドラッグしても位置を決められるよ。');
+    const l = document.createElement('label'); l.className = 'btn'; l.id = 'imgBtn'; l.style.cssText = 'display:block;text-align:center;margin:8px 0;cursor:pointer';
+    l.textContent = '画像を読み込む（輪郭モード用）';
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
+    f.onchange = () => { if(f.files[0]) loadImage(f.files[0]); f.value = ''; };
+    l.appendChild(f); d.appendChild(l);
+    note(d, '画像はまだ読み込まれていません').id = 'imgName';
+  }
+  if(key === 'detail') note(d, '明るさのムラ・太さのムラで、のっぺりしない本物っぽい雷になるよ。残像は、前のコマの雷をうっすら残して動きを強調するよ。');
+  if(key === 'spark') note(d, '火花は落雷の着弾点・電弧の両端・帯電の線・チェインの命中点から飛ぶよ。着弾は落雷が地面に届いたときの光と横に這う電気だよ。');
   if(key === 'time') note(d, '落雷：伸びる → 地面に届いた瞬間に強く光る → 何回か再発光 → 消える、を「繰り返しの間隔」ごとにくり返すよ。電弧などは「形の切り替え」の速さでバチバチ形が変わるよ。');
 }
-function refreshRows(){ for(const id in MODE_USES){ if(rows[id]) rows[id].style.display = MODE_USES[id].includes(st.mode) ? '' : 'none'; } }
+function refreshRows(){ for(const id in MODE_USES){ if(rows[id]) rows[id].style.display = MODE_USES[id].includes(st.mode) ? '' : 'none'; } const ib = $('imgBtn'); if(ib){ ib.style.display = st.mode === 8 ? '' : 'none'; $('imgName').style.display = st.mode === 8 ? '' : 'none'; } }
 {
   const d = section('Export', '書き出し');
   const ex = [
@@ -626,6 +790,7 @@ function refreshRows(){ for(const id in MODE_USES){ if(rows[id]) rows[id].style.
   addCheck(d, 'oAdd', '加算用（黒背景・発光だけ）');
   addCheck(d, 'oAlpha', 'アルファだけ（白黒）');
   h3(d, 'Options');
+  addCheck(d, 'oVar', 'バリエーション（コマごとに別の形の雷・NiagaraのランダムSubUV用）');
   addCheck(d, 'oLoop', 'ループさせる（最後から最初へなめらかにつなぐ）');
   addParam(d, ['loopF', 'つなぎの長さ（割合）', 'x', 0.1, 0.5, 0.01, 0.25]);
   const bs = document.createElement('div'); bs.className = 'btns';
@@ -646,7 +811,7 @@ function updDur(){
 const HIST = [], REDO = []; let histTimer = 0;
 function pushHist(){ HIST.push(JSON.stringify(st)); if(HIST.length > 80) HIST.shift(); REDO.length = 0; }
 function bindAll(){ binders.forEach(f => f()); updDur(); markPreset(); refreshRows(); lastSnap = JSON.stringify(st); }
-const GEO = new Set(['mode', 'ax', 'ay', 'bx', 'by', 'radius', 'count', 'jag', 'detail', 'branch', 'blen', 'depth', 'restrike', 'rgap', 'taper', 'loopT']);
+const GEO = new Set(['mode', 'ax', 'ay', 'bx', 'by', 'radius', 'count', 'jag', 'detail', 'branch', 'blen', 'depth', 'restrike', 'rgap', 'taper', 'loopT', 'leaderT']);
 function changed(id){
   if(!histTimer){ HIST.push(lastSnap || JSON.stringify(st)); if(HIST.length > 80) HIST.shift(); REDO.length = 0; }
   clearTimeout(histTimer); histTimer = setTimeout(() => { histTimer = 0; }, 600);
@@ -705,13 +870,17 @@ async function exportSheets(){
     const L = st.oLoop ? Math.max(2, Math.round(cnt * st.loopF)) : 0;
     const frameT = target(F, F, gl.RGBA8, gl.UNSIGNED_BYTE);
     const frames = outs.map(() => []);
-    for(let k = 0; k < cnt + L; k++){
-      const t = st.start + k * st.every / 30;
+    const seed0 = st.seed;
+    const varT = st.mode === 0 ? st.leaderT + 0.02 : st.mode === 4 ? st.leaderT : st.mode === 5 ? st.leaderT * (st.count + 0.5) : 0.25;
+    for(let k = 0; k < cnt + (st.oVar ? 0 : L); k++){
+      const t = st.oVar ? varT : st.start + k * st.every / 30;
+      if(st.oVar){ st.seed = seed0 * 31 + k * 7 + 1; cache = {}; }
       outs.forEach((o, si) => { renderAt(t, frameT, F, o[1], -1); frames[si].push(readTarget(frameT)); });
       if(k % 6 === 0){ status(`描画中… ${k + 1} / ${cnt + L}`); await new Promise(r => setTimeout(r, 0)); }
     }
     frameT.free();
-    if(L) outs.forEach((o, si) => {
+    if(st.oVar){ st.seed = seed0; cache = {}; }
+    if(L && !st.oVar) outs.forEach((o, si) => {
       const fr = frames[si], straight = o[1] === 0;
       for(let i = 0; i < L; i++){
         const w = i / L, A = fr[i], B = fr[i + cnt], out = new Uint8Array(A.length);
@@ -735,13 +904,13 @@ async function exportSheets(){
         if(si === 0){ const img = new ImageData(F, F); for(let y = 0; y < F; y++) img.data.set(px.subarray((F - 1 - y) * F * 4, (F - y) * F * 4), y * F * 4); flipFrames.push(img); }
       });
     }
-    const base = `NoctaviaSpark_${st.preset || 'custom'}_${cols}x${cols}_${W}${st.oLoop ? '_loop' : ''}`;
+    const base = `NoctaviaSpark_${st.preset || 'custom'}_${cols}x${cols}_${W}${st.oVar ? '_variations' : st.oLoop ? '_loop' : ''}`;
     for(let si = 0; si < outs.length; si++){
       status('PNGを作成中… ' + outs[si][2]);
       const blob = await encodePNG(W, W, sheets[si]);
       if(!(await deliver(blob, `${base}_${outs[si][2]}.png`))) break;
     }
-    status(`書き出し完了：${cols}×${cols}（${cnt}コマ）、${W}×${W}px${st.oLoop ? '、ループ' : ''}`);
+    status(`書き出し完了：${cols}×${cols}（${cnt}コマ）、${W}×${W}px${st.oVar ? '、バリエーション' : st.oLoop ? '、ループ' : ''}`);
     $('flipBtn').disabled = false;
   } catch(e){ console.error(e); status('書き出しに失敗しました: ' + e.message); }
   finally { exporting = false; $('export').disabled = false; $('video').disabled = false; }
@@ -780,9 +949,51 @@ function showFlip(on){
 }
 $('flipBtn').onclick = () => showFlip($('flip').style.display !== 'block');
 
-bindAll();
+function uvOf(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
+let dragging = false;
+cv.addEventListener('pointerdown', e => {
+  if(!st.mouse) return; cv.setPointerCapture(e.pointerId); dragging = true; pushHist();
+  const u = uvOf(e);
+  if(st.mode === 8){ st.imX = u[0]; st.imY = u[1]; } else { st.ax = u[0]; st.ay = u[1]; if([0, 1, 6].includes(st.mode)){ st.bx = u[0]; st.by = u[1]; } }
+  cache = {}; bindAll(); save();
+});
+cv.addEventListener('pointermove', e => {
+  if(!dragging) return; const u = uvOf(e);
+  if([0, 1, 6].includes(st.mode)){ st.bx = u[0]; st.by = u[1]; }
+  else if([2, 3, 4, 7].includes(st.mode)){ st.radius = Math.min(0.5, Math.max(0.05, Math.hypot(u[0] - st.ax, u[1] - st.ay))); }
+  else if(st.mode === 8){ st.imX = u[0]; st.imY = u[1]; }
+  cache = {}; bindAll(); save();
+});
+const endDrag = () => { dragging = false; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+segs('segMouse', v => { st.mouse = v; cv.style.cursor = v ? 'crosshair' : ''; save(); });
+$('segMouse').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === st.mouse));
+cv.style.cursor = st.mouse ? 'crosshair' : '';
+function loadImage(file){
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const S = 256, asp = im.width / im.height, w = asp >= 1 ? S : Math.round(S * asp), h = asp >= 1 ? Math.round(S / asp) : S;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data; let alpha = false;
+    for(let i = 3; i < px.length; i += 4) if(px[i] < 250){ alpha = true; break; }
+    const M = new Uint8Array(w * h);
+    for(let i = 0; i < w * h; i++) M[i] = (alpha ? px[i * 4 + 3] : (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11)) > 127 ? 1 : 0;
+    const pts = [];
+    for(let y = 1; y < h - 1; y++) for(let x = 1; x < w - 1; x++){
+      const v = M[y * w + x]; if(!v) continue;
+      if(!M[y * w + x - 1] || !M[y * w + x + 1] || !M[(y - 1) * w + x] || !M[(y + 1) * w + x]) pts.push([x / w, 1 - y / h]);
+    }
+    imgEdge = {pts, w, h}; cache = {};
+    $('imgName').textContent = `読み込み済み：${file.name}（輪郭の点 ${pts.length}）`;
+    URL.revokeObjectURL(url);
+    if(st.mode !== 8){ st.mode = 8; bindAll(); save(); }
+  };
+  im.onerror = () => status('画像を読み込めませんでした');
+  im.src = url;
+}
+drawMy(); bindAll();
 requestAnimationFrame(loop);
-window.__spark = {st: () => st, setPreset: id => document.querySelector(`.presets button[data-id="${id}"]`).click(), renderAt: t => { simT = t; draw(); }, pause: () => { playing = false; }, exportSheets};
+window.__spark = {loadImageFile: f => loadImage(f), st: () => st, setPreset: id => document.querySelector(`.presets button[data-id="${id}"]`).click(), renderAt: t => { simT = t; draw(); }, pause: () => { playing = false; }, exportSheets};
 }
 </script>
 </body>
