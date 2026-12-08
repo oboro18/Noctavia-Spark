@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noctavia Spark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: stylish, editorial, quiet — matches Noctavia Texture Maker.
+   IDEA: a darkroom where the fluid is developed: near-black field, hairlines, numbered steps, one violet accent.
+   PICTURE: the live simulation itself, framed by crop marks.
+   TYPE: Space Grotesk (display), JetBrains Mono (labels/numbers), system JP sans.
+   LAYOUT: top rail / preview + transport left / numbered control column right; stacks under 900px. */
+:root{color-scheme:dark;--bg:#07060a;--panel:#0b0a0f;--line:#24202e;--line2:#3a3348;--ink:#eeeaf5;--mute:#8a8397;--dim:#5c5669;--acc:#b98cff;--acc2:#8a5cf0;--field:#111017;
+  --disp:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.55 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+::selection{background:var(--acc2);color:#fff}
+:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr);height:100vh}
+.rail{grid-column:1/-1;display:flex;align-items:center;gap:24px;padding:14px 28px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:14px;margin-right:auto}
+.brand h1{margin:0;font:300 22px/1 var(--disp);letter-spacing:.32em;text-transform:uppercase}
+.brand h1 b{font-weight:700}
+.brand p{margin:0;color:var(--mute);font:400 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase}
+.rail .meta{font:400 10.5px/1 var(--mono);letter-spacing:.18em;color:var(--dim);text-transform:uppercase;display:flex;gap:22px}
+.rail .meta em{font-style:normal;color:var(--acc)}
+.stage{display:flex;flex-direction:column;padding:20px 28px 18px;gap:14px;border-right:1px solid var(--line);min-height:0}
+.bar{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}
+.grp{display:flex;align-items:center;gap:10px}
+.lbl{color:var(--dim);font:400 10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase}
+.seg{display:inline-flex;gap:2px}
+.seg button{background:none;border:0;border-bottom:1px solid transparent;padding:6px 8px;min-height:32px;cursor:pointer;color:var(--mute);font-size:12px}
+.seg button:hover{color:var(--ink)}
+.seg button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.view{flex:1;display:grid;place-items:center;min-height:300px}
+.frame{position:relative;padding:14px}
+.frame::before,.frame::after,.frame i::before,.frame i::after{content:"";position:absolute;width:14px;height:14px;border:1px solid var(--line2)}
+.frame::before{left:0;top:0;border-right:0;border-bottom:0}.frame::after{right:0;top:0;border-left:0;border-bottom:0}
+.frame i::before{left:0;bottom:0;border-right:0;border-top:0}.frame i::after{right:0;bottom:0;border-left:0;border-top:0}
+#view,#flip{width:min(100%,calc(100vh - 250px));aspect-ratio:1;background:#000;display:block}
+#flip{display:none}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.transport .time{margin-left:auto;font:400 11px/1 var(--mono);color:var(--mute);letter-spacing:.1em;font-variant-numeric:tabular-nums}
+#status{color:var(--mute);font:400 10.5px/1.4 var(--mono);letter-spacing:.08em;min-height:1.4em}
+.panel{overflow-y:auto;background:var(--panel);padding:0 0 60px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+details{border-bottom:1px solid var(--line);padding:0 24px}
+summary{cursor:pointer;padding:18px 0 14px;list-style:none;display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;align-items:baseline;gap:4px}
+summary::-webkit-details-marker{display:none}
+summary .no{font:400 10.5px/1 var(--mono);color:var(--acc);letter-spacing:.1em}
+summary .tt{display:flex;flex-direction:column;gap:5px}
+summary .en{font:500 15px/1 var(--disp);letter-spacing:.22em;text-transform:uppercase}
+summary .jp{font-size:11px;color:var(--mute);line-height:1}
+summary::after{content:"";width:9px;height:9px;border-right:1px solid var(--mute);border-bottom:1px solid var(--mute);transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+details[open]>summary::after{transform:rotate(225deg)}
+details[open]{padding-bottom:16px}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets button{background:none;border:1px solid var(--line);padding:10px 6px;min-height:44px;cursor:pointer;color:var(--mute);font-size:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.presets button small{font:400 9.5px/1 var(--mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.presets button:hover{border-color:var(--line2);color:var(--ink)}
+.presets button.on{border-color:var(--acc);color:var(--ink)}
+.row{display:grid;grid-template-columns:8.4em minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:4px 0}
+.row label{font-size:11.5px;color:var(--mute)}
+.row output{font:400 11px/1 var(--mono);text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--line2)}
+input[type=range]::-moz-range-track{height:1px;background:var(--line2)}
+input[type=range]::-moz-range-progress{height:1px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-5px;background:var(--bg);border:1px solid var(--acc);transform:rotate(45deg)}
+input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:0;background:var(--bg);border:1px solid var(--acc);transform:rotate(45deg)}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--acc)}
+select{background:var(--field);border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:5px 6px;min-height:32px;width:100%}
+input[type=color]{width:100%;height:28px;border:1px solid var(--line2);background:none;padding:1px;cursor:pointer}
+.check{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;cursor:pointer}
+.check input{-webkit-appearance:none;appearance:none;width:14px;height:14px;border:1px solid var(--line2);margin:0;display:grid;place-items:center;flex:none;cursor:pointer}
+.check input:checked{border-color:var(--acc)}
+.check input:checked::after{content:"";width:6px;height:6px;background:var(--acc)}
+.btn{background:none;border:1px solid var(--line2);border-radius:0;padding:8px 12px;min-height:38px;cursor:pointer;font:500 11px/1.2 var(--disp);letter-spacing:.14em}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.pri:hover{background:var(--acc);border-color:var(--acc)}
+.btn:disabled{opacity:.4;cursor:default}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.btns .btn{flex:1}
+.note{color:var(--dim);font-size:11px;margin:4px 0 8px;line-height:1.6}
+h3{font:400 10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--acc);margin:18px 0 6px;display:flex;align-items:center;gap:10px}
+h3::after{content:"";flex:1;height:1px;background:var(--line)}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}.stage{border-right:0;border-bottom:1px solid var(--line);padding:16px}.rail{padding:12px 16px}.rail .meta{display:none}#view,#flip{width:min(100%,520px)}details{padding:0 16px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="rail">
+  <div class="brand"><h1><b>Noctavia</b> Spark</h1><p>Lightning flipbook generator</p></div>
+  <div class="meta"><span><em>6</em> lightning modes</span><span>Sprite sheet / Loop / Video</span><span>動く雷をスプライトにする</span></div>
+</header>
+<section class="stage">
+  <div class="bar">
+    <span class="grp"><span class="lbl">View</span><div class="seg" id="segView">
+      <button data-v="0" class="on">カラー</button><button data-v="2">アルファ</button><button data-v="1">加算（黒背景）</button></div></span>
+    <span class="grp"><span class="lbl">Back</span><div class="seg" id="segBg">
+      <button data-v="1" class="on">チェック</button><button data-v="0">黒</button><button data-v="2">グレー</button></div></span>
+    <span class="grp" style="margin-left:auto"><span class="lbl">Edit</span><div class="seg"><button id="undo" title="Ctrl+Z">元に戻す</button><button id="redo" title="Ctrl+Shift+Z">やり直す</button></div></span>
+  </div>
+  <div class="view"><div class="frame"><i></i>
+    <canvas id="view" width="640" height="640" aria-label="雷のプレビュー"></canvas>
+    <canvas id="flip" width="512" height="512" aria-label="書き出したフリップブックの再生"></canvas>
+  </div></div>
+  <div class="transport">
+    <button class="btn pri" id="play">一時停止</button>
+    <button class="btn" id="reset">最初から</button>
+    <button class="btn" id="reseed">別の形にする</button>
+    <button class="btn" id="flipBtn" disabled>書き出し結果を再生</button>
+    <span class="time" id="time">0.00 s</span>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+</section>
+<aside class="panel" id="panel"></aside>
+</div>
+
+<script id="vs-seg" type="x-shader/x-vertex">#version 300 es
+// one instance per segment: a capsule quad around the segment
+layout(location = 0) in vec2 corner;
+layout(location = 1) in vec4 ab;
+layout(location = 2) in vec2 wb;   // width (uv), brightness
+uniform vec4 uView; uniform float uPad;
+out vec2 vP; flat out vec4 vAB; flat out vec2 vWB;
+void main(){
+  vec2 a = ab.xy, b = ab.zw; vec2 d = b - a; float L = length(d);
+  vec2 dir = L > 1e-6 ? d / L : vec2(1.0, 0.0); vec2 n = vec2(-dir.y, dir.x);
+  float h = wb.x * 0.5 + uPad;
+  vec2 p = (corner.x < 0.0 ? a - dir * h : b + dir * h) + n * corner.y * h;
+  vP = p; vAB = ab; vWB = wb;
+  gl_Position = vec4((p - uView.xy) / uView.zw * 2.0 - 1.0, 0.0, 1.0);
+}
+</script>
+<script id="fs-seg" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+in vec2 vP; flat in vec4 vAB; flat in vec2 vWB;
+uniform float uAA;
+out vec4 o;
+void main(){
+  vec2 pa = vP - vAB.xy, ba = vAB.zw - vAB.xy;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-12), 0.0, 1.0);
+  float d = length(pa - ba * h);
+  float hw = vWB.x * 0.5;
+  float core = 1.0 - smoothstep(max(hw - uAA, 0.0), hw + uAA, d);
+  float soft = exp(-d / max(hw * 2.5, uAA)) * 0.35;
+  float v = max(core, soft) * vWB.y;
+  o = vec4(v, core * vWB.y, 0.0, 1.0);
+}
+</script>
+<script id="vs-full" type="x-shader/x-vertex">#version 300 es
+out vec2 vUv;
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }
+</script>
+<script id="fs-blur" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uSrc; uniform vec2 uDir;
+void main(){
+  const float w[5] = float[](0.2270270, 0.1945946, 0.1216216, 0.0540541, 0.0162162);
+  vec4 s = texture(uSrc, vUv) * w[0];
+  for(int i = 1; i < 5; i++){ s += (texture(uSrc, vUv + uDir * float(i)) + texture(uSrc, vUv - uDir * float(i))) * w[i]; }
+  o = s;
+}
+</script>
+<script id="fs-comp" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uLine, uG1, uG2, uG3;
+uniform vec3 uCore, uGlowC; uniform float uGlow, uFlash, uHot; uniform int uMode, uBg;
+void main(){
+  vec4 L = texture(uLine, vUv);
+  float core = L.g, soft = L.r;
+  float g = texture(uG1, vUv).r * 0.55 + texture(uG2, vUv).r * 0.35 + texture(uG3, vUv).r * 0.3;
+  vec3 prem = uCore * min(core, 1.0) + mix(uGlowC, uCore, uHot) * soft * 0.35 + uGlowC * g * uGlow + uGlowC * uFlash;
+  float a = clamp(max(max(prem.r, prem.g), prem.b), 0.0, 1.0);
+  vec4 col;
+  if(uMode == 2) col = vec4(vec3(a), 1.0);
+  else if(uMode == 1) col = vec4(min(prem, vec3(1.0)), 1.0);
+  else col = vec4(a > 0.0 ? min(prem / a, vec3(1.0)) : vec3(0.0), a);
+  if(uBg >= 0 && uMode == 0){
+    vec3 bg = uBg == 0 ? vec3(0.0) : uBg == 2 ? vec3(0.32) : mix(vec3(0.16), vec3(0.24), mod(floor(gl_FragCoord.x / 16.0) + floor(gl_FragCoord.y / 16.0), 2.0));
+    col = vec4(mix(bg, col.rgb, col.a), 1.0);
+  }
+  o = col;
+}
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const status = t => { $('status').textContent = t; };
+const CRC = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (bytes) => { let c = 0xffffffff; for(let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+async function encodePNG(w, h, rgba){
+  if(typeof CompressionStream === 'undefined'){
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer.slice(0)), w, h), 0, 0);
+    return await new Promise(r => c.toBlob(r, 'image/png'));
+  }
+  const stride = w * 4 + 1; const raw = new Uint8Array(stride * h);
+  for(let y = 0; y < h; y++){ raw[y * stride] = 0; raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * stride + 1); }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const chunk = (type, data) => {
+    const b = new Uint8Array(12 + data.length); const dv = new DataView(b.buffer);
+    dv.setUint32(0, data.length); for(let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i);
+    b.set(data, 8); dv.setUint32(8 + data.length, crc32(b.subarray(4, 8 + data.length))); return b;
+  };
+  const ihdr = new Uint8Array(13); const iv = new DataView(ihdr.buffer);
+  iv.setUint32(0, w); iv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]), chunk('IHDR', ihdr), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))], {type: 'image/png'});
+}
+
+
+/* ---------- parameters ---------- */
+const MODES = ['落雷', '電弧（2点の間）', 'プラズマ（放射）', '電撃リング', '地面を這う電気', 'チェインライトニング'];
+const SECTIONS = [['shape', 'Shape', '形と位置'], ['branch', 'Branch', 'ギザギザと枝分かれ'], ['time', 'Timing', '時間の流れ'], ['look', 'Look', '見た目']];
+const P = [
+  ['mode', '種類', 'shape', 'sel', MODES, 0],
+  ['ax', '始点 X（中心）', 'shape', 0, 1, 0.01, 0.5],
+  ['ay', '始点 Y（中心）', 'shape', 0, 1.05, 0.01, 1.02],
+  ['bx', '終点 X', 'shape', 0, 1, 0.01, 0.5],
+  ['by', '終点 Y', 'shape', -0.05, 1, 0.01, 0.0],
+  ['radius', '半径（リング・放射）', 'shape', 0.05, 0.5, 0.005, 0.32],
+  ['count', '本数・点の数', 'shape', 1, 12, 1, 3],
+  ['jag', 'ギザギザ', 'branch', 0, 1.2, 0.01, 0.55],
+  ['detail', '細かさ', 'branch', 0.3, 1.5, 0.01, 0.9],
+  ['branch', '枝の多さ', 'branch', 0, 1, 0.01, 0.5],
+  ['blen', '枝の長さ', 'branch', 0.1, 1.5, 0.01, 0.6],
+  ['depth', '枝の階層', 'branch', 'sel', ['1', '2', '3'], 1],
+  ['leaderT', '伸びる時間（秒）', 'time', 0.02, 1.5, 0.01, 0.35],
+  ['decay', '光の消え方（秒）', 'time', 0.03, 1.5, 0.01, 0.25],
+  ['restrike', '再発光の回数', 'time', 0, 6, 1, 2],
+  ['rgap', '再発光の間隔（秒）', 'time', 0.03, 0.6, 0.01, 0.12],
+  ['fps', '形の切り替え（fps）', 'time', 1, 30, 1, 15],
+  ['flicker', '明滅の強さ', 'time', 0, 1, 0.01, 0.5],
+  ['loopT', '繰り返しの間隔（秒）', 'time', 0.3, 6, 0.05, 2],
+  ['width', '芯の太さ（px）', 'look', 0.5, 12, 0.1, 3],
+  ['taper', '枝の先細り', 'look', 0, 1, 0.01, 0.7],
+  ['glow', 'グローの強さ', 'look', 0, 4, 0.01, 1.4],
+  ['gsize', 'グローの広がり', 'look', 0.3, 3, 0.01, 1],
+  ['hot', '芯の白さ', 'look', 0, 1, 0.01, 0.6],
+  ['core', '芯の色', 'look', 'color', null, '#f4f0ff'],
+  ['gcol', 'グローの色', 'look', 'color', null, '#6f8cff'],
+  ['flash', '空が光る（閃光）', 'look', 0, 0.6, 0.01, 0.0],
+];
+const DEF = Object.fromEntries(P.map(p => [p[0], p[p.length - 1]]));
+Object.assign(DEF, {seed: 7, fRes: 256, count2: 36, start: 0, every: 1, oColor: true, oAdd: false, oAlpha: false, oLoop: false, loopF: 0.25, vidSec: 3, vidBg: 0});
+const PRESETS = [
+  ['strike', '落雷', 'lightning strike', {}],
+  ['arc', '電弧', 'electric arc', {mode: 1, ax: 0.1, ay: 0.5, bx: 0.9, by: 0.5, count: 3, jag: 0.5, branch: 0.25, blen: 0.4, fps: 15, flicker: 0.6, width: 2.5, glow: 1.5, gcol: '#5aa0ff'}],
+  ['plasma', 'プラズマ', 'plasma burst', {mode: 2, ax: 0.5, ay: 0.5, radius: 0.42, count: 7, jag: 0.6, branch: 0.3, blen: 0.35, fps: 12, flicker: 0.7, width: 2, glow: 1.8, gcol: '#b06cff', core: '#fbefff'}],
+  ['ring', '電撃リング', 'electric ring', {mode: 3, ax: 0.5, ay: 0.5, radius: 0.33, count: 2, jag: 0.5, branch: 0.3, blen: 0.3, fps: 15, flicker: 0.5, width: 2.2, glow: 1.6, gcol: '#4fd6ff'}],
+  ['crawl', '地面を這う電気', 'surface crawl', {mode: 4, ax: 0.5, ay: 0.5, radius: 0.45, jag: 0.7, branch: 0.55, blen: 0.7, depth: 2, leaderT: 0.6, decay: 0.5, width: 1.8, taper: 0.8, glow: 1.4, gcol: '#7a9cff'}],
+  ['chain', 'チェインライトニング', 'chain lightning', {mode: 5, count: 5, jag: 0.55, branch: 0.25, blen: 0.35, leaderT: 0.12, decay: 0.35, fps: 20, flicker: 0.5, width: 2.6, glow: 1.6, gcol: '#ffd84a', core: '#fffbe8'}],
+  ['magic', '魔法の雷（紫）', 'arcane bolt', {gcol: '#a64dff', core: '#fff0ff', glow: 1.9, flash: 0.12, branch: 0.45, depth: 2}],
+];
+let st = Object.assign({}, DEF); let lastSnap = null;
+try { const sv = JSON.parse(localStorage.getItem('noctavia-spark') || 'null'); if(sv) Object.assign(st, sv); } catch(e){}
+const save = () => { try { localStorage.setItem('noctavia-spark', JSON.stringify(st)); } catch(e){} };
+
+/* ---------- random ---------- */
+function rng(seed){ let a = (seed * 2654435761) >>> 0 || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- lightning geometry ----------
+   Segments: {a:[x,y], b:[x,y], w (relative), lv (0 main), t0 (seconds it appears), ch (channel id)} */
+// midpoint displacement path between two points
+function mdPath(r, A, B, rough, depth){
+  let pts = [A, B];
+  for(let d = 0; d < depth; d++){
+    const np = [pts[0]];
+    for(let i = 0; i < pts.length - 1; i++){
+      const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+      const off = (r() - 0.5) * L * rough;
+      np.push([(p[0] + q[0]) / 2 - dy / (L || 1) * off, (p[1] + q[1]) / 2 + dx / (L || 1) * off], q);
+    }
+    pts = np;
+  }
+  return pts;
+}
+// branches hanging off a path (recursive)
+function addBranches(r, segs, pts, level, w, t0, ch){
+  const maxLv = +st.depth + 1;
+  if(level >= maxLv) return;
+  for(let i = 1; i < pts.length - 1; i++){
+    if(r() > st.branch * 0.12 * (level === 0 ? 1 : 0.7)) continue;
+    const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)];
+    const dir = Math.atan2(q[1] - p[1], q[0] - p[0]) + (r() < 0.5 ? -1 : 1) * (0.35 + 0.6 * r());
+    const total = Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]);
+    const len = total * st.blen * (0.15 + 0.35 * r()) * (level === 0 ? 1 : 0.6);
+    const E = [p[0] + Math.cos(dir) * len, p[1] + Math.sin(dir) * len];
+    const bp = mdPath(r, p, E, st.jag * 0.9, Math.max(2, Math.round(3 + st.detail * 2) - level));
+    pushPath(segs, bp, level + 1, w * 0.55, t0, ch, true);
+    addBranches(r, segs, bp, level + 1, w * 0.55, t0, ch);
+  }
+}
+function pushPath(segs, pts, lv, w, t0, ch, tapered, tPer = 0){
+  for(let i = 0; i < pts.length - 1; i++){
+    const f = i / (pts.length - 1);
+    segs.push({a: pts[i], b: pts[i + 1], w: tapered ? w * (1 - st.taper * f) : w, lv, t0: t0 + tPer * i, ch});
+  }
+}
+// stepped leader: grows from A toward B, with branching leaders; returns segments with appear times
+function stepped(r, A, B, opts = {}){
+  const segs = [];
+  const step = 0.018 / st.detail;
+  const maxLv = +st.depth;
+  let leaders = [{x: A[0], y: A[1], dir: Math.atan2(B[1] - A[1], B[0] - A[0]), lv: 0, life: 1e9, n: 0, base: 0, bl: 1}];
+  let s = 0, connect = -1;
+  const radial = opts.radial;
+  while(leaders.length && s < 900){
+    const next = [];
+    for(const L of leaders){
+      let want = L.lv === 0 && !radial ? Math.atan2(B[1] - L.y, B[0] - L.x) : L.base;
+      const turn = (r() - 0.5) * 2 * st.jag;
+      L.dir = L.dir + (want - L.dir) * 0.3 + turn * 1.05;
+      const len = step * (0.6 + 0.8 * r()) * (L.lv ? 0.85 : 1);
+      const nx = L.x + Math.cos(L.dir) * len, ny = L.y + Math.sin(L.dir) * len;
+      const f = L.lv ? Math.min(L.n / L.bl, 1) : 0;
+      segs.push({a: [L.x, L.y], b: [nx, ny], w: Math.pow(0.55, L.lv) * (1 - st.taper * f * 0.9), lv: L.lv, step: s, ch: 0});
+      L.x = nx; L.y = ny; L.n++; L.life--;
+      if(L.lv === 0 && !radial && Math.hypot(B[0] - nx, B[1] - ny) < step * 1.5){ connect = s; segs.push({a: [nx, ny], b: B, w: 1, lv: 0, step: s, ch: 0}); leaders = []; break; }
+      if(radial && Math.hypot(nx - A[0], ny - A[1]) > opts.maxR){ continue; }
+      if(L.life > 0 && nx > -0.2 && nx < 1.2 && ny > -0.2 && ny < 1.25) next.push(L);
+      const pb = st.branch * (radial ? 0.16 : 0.16) * (L.lv === 0 ? 1 : 0.7);
+      if(L.lv < maxLv && r() < pb){
+        const bl = Math.max(4, Math.round((radial ? 30 : 22) * st.blen * (0.4 + r()) / Math.max(st.detail, 0.3) * st.detail * (L.lv ? 0.6 : 1)));
+        const d2 = L.dir + (r() < 0.5 ? -1 : 1) * (0.4 + 0.6 * r());
+        next.push({x: nx, y: ny, dir: d2, base: radial ? d2 : L.dir + (d2 - L.dir) * 0.6, lv: L.lv + 1, life: bl, n: 0, bl});
+      }
+    }
+    if(connect >= 0) break;
+    leaders = next.slice(0, 400); s++;
+  }
+  return {segs, steps: Math.max(1, connect >= 0 ? connect : s)};
+}
+
+/* ---------- build the frame: list of segments with brightness at time t ---------- */
+let cache = {};
+function strikeAt(t){
+  const per = st.mode === 0 ? st.loopT : 1e9;
+  const cyc = Math.floor(t / per), lt = t - cyc * per;
+  const key = 'S' + cyc;
+  if(!cache[key]){
+    const r = rng(st.seed * 101 + cyc * 7919);
+    const A = [st.ax + (r() - 0.5) * 0.06, st.ay], B = [st.bx + (r() - 0.5) * 0.06, st.by];
+    const g = stepped(r, A, B);
+    const rs = []; let tt = 0; for(let i = 0; i < st.restrike; i++){ tt += st.rgap * (0.6 + 0.8 * r()); rs.push(tt); }
+    cache = {[key]: {g, rs}};
+  }
+  const {g, rs} = cache[key];
+  const Tc = st.leaderT, dt = Tc / g.steps, out = [];
+  for(const s of g.segs){
+    const ta = s.step * dt; if(lt < ta) continue;
+    let b;
+    if(lt < Tc){ b = (s.lv ? 0.18 : 0.28) + (lt - ta < 0.035 ? 0.6 : 0); }
+    else {
+      const e = lt - Tc;
+      b = (s.lv === 0 ? 1.3 : 0.65) * Math.exp(-e / st.decay);
+      if(s.lv === 0) for(const k of rs) if(e > k) b += 0.95 * Math.exp(-(e - k) / (st.decay * 0.6));
+      if(s.lv > 0) b *= 1 - Math.min(e / (st.decay * 2.5), 1);
+    }
+    if(b < 0.004) continue;
+    const thick = lt >= Tc && s.lv === 0 ? 1.4 : 1;
+    out.push([s.a, s.b, s.w * thick, b]);
+  }
+  let flash = 0;
+  if(lt >= Tc){ const e = lt - Tc; flash = Math.exp(-e / (st.decay * 0.5)); for(const k of rs) if(e > k) flash = Math.max(flash, Math.exp(-(e - k) / (st.decay * 0.35)) * 0.8); }
+  return {segs: out, flash};
+}
+function arcSet(t, build){
+  const f = Math.floor(t * st.fps);
+  const r = rng(st.seed * 977 + f * 131);
+  const segs = [];
+  build(r, segs, f);
+  const fl = 1 - st.flicker * 0.6 * r();
+  return {segs: segs.map(s => [s.a, s.b, s.w, s.lvB * fl]), flash: 0};
+}
+function mkArc(r, segs, A, B, strands, mainW){
+  const depth = Math.round(4 + st.detail * 3);
+  for(let k = 0; k < strands; k++){
+    if(k > 0 && r() < st.flicker * 0.35) continue;
+    const pts = mdPath(r, A, B, st.jag * (k ? 0.9 : 0.75), depth);
+    const w = mainW * (k ? 0.55 : 1), lb = k ? 0.6 : 1;
+    const start = segs.length;
+    pushPath(segs, pts, 0, w, 0, k, false);
+    addBranches(r, segs, pts, 0, w, 0, k);
+    for(let i = start; i < segs.length; i++) segs[i].lvB = segs[i].lv ? lb * 0.7 : lb;
+  }
+}
+function frameAt(t){
+  const m = st.mode;
+  if(m === 0) return strikeAt(t);
+  if(m === 1) return arcSet(t, (r, segs) => mkArc(r, segs, [st.ax, st.ay], [st.bx, st.by], st.count, 1));
+  if(m === 2) return arcSet(t, (r, segs, f) => {
+    const C = [st.ax, st.ay];
+    for(let k = 0; k < st.count; k++){
+      const ang = (k + r() * 0.8) / st.count * Math.PI * 2 + f * 0.05;
+      const R = st.radius * (0.6 + 0.4 * r());
+      mkArc(r, segs, C, [C[0] + Math.cos(ang) * R, C[1] + Math.sin(ang) * R], 1, 0.8);
+    }
+  });
+  if(m === 3) return arcSet(t, (r, segs) => {
+    const C = [st.ax, st.ay];
+    for(let k = 0; k < st.count; k++){
+      const n0 = 14, ph = r() * 10, base = [];
+      for(let i = 0; i < n0; i++){
+        const a = (i + (r() - 0.5) * 0.4) / n0 * Math.PI * 2, j = (r() - 0.5) * st.jag * 0.05 + Math.sin(a * 3 + ph) * st.jag * 0.02;
+        base.push([C[0] + Math.cos(a) * (st.radius + j), C[1] + Math.sin(a) * (st.radius + j)]);
+      }
+      let pts = [];
+      for(let i = 0; i < n0; i++){ const seg = mdPath(r, base[i], base[(i + 1) % n0], st.jag * 0.8, Math.round(2 + st.detail * 2)); if(i) seg.shift(); pts.push(...seg); }
+      const n = pts.length - 1;
+      const start = segs.length;
+      pushPath(segs, pts, 0, k ? 0.6 : 1, 0, k, false);
+      for(let i = 0; i < n; i += 3){
+        if(r() > st.branch * 0.5) continue;
+        const p = pts[i], out = Math.atan2(p[1] - C[1], p[0] - C[0]) + (r() - 0.5) * 1.2;
+        const len = st.blen * 0.12 * (0.4 + r());
+        const bp = mdPath(r, p, [p[0] + Math.cos(out) * len, p[1] + Math.sin(out) * len], st.jag, 3);
+        pushPath(segs, bp, 1, 0.5, 0, k, true);
+      }
+      for(let i = start; i < segs.length; i++) segs[i].lvB = segs[i].lv ? 0.6 : (k ? 0.65 : 1);
+    }
+  });
+  if(m === 4){
+    const key = 'C';
+    if(!cache[key]){ const r = rng(st.seed * 53 + 11); cache = {[key]: stepped(r, [st.ax, st.ay], [st.ax, st.ay], {radial: true, maxR: st.radius})}; }
+    // several first leaders in all directions
+    if(!cache.multi){
+      const r = rng(st.seed * 53 + 17), all = []; let steps = 1;
+      for(let k = 0; k < Math.max(3, st.count + 2); k++){
+        const ang = (k + r() * 0.6) / Math.max(3, st.count + 2) * Math.PI * 2;
+        const g = (function(){ const L = stepped(r, [st.ax, st.ay], [st.ax + Math.cos(ang), st.ay + Math.sin(ang)], {radial: true, maxR: st.radius}); return L; })();
+        g.segs.forEach(s => { s.lv = Math.min(s.lv + (k % 2 ? 1 : 0), 3); }); all.push(...g.segs); steps = Math.max(steps, g.steps);
+      }
+      cache.multi = {segs: all, steps};
+    }
+    const g = cache.multi, per = st.loopT, lt = t % per, dt = st.leaderT / g.steps, out = [];
+    for(const s of g.segs){
+      const ta = s.step * dt; if(lt < ta) continue;
+      const age = lt - Math.max(ta, 0);
+      let b = (lt < st.leaderT ? 0.7 : 1) * Math.exp(-Math.max(lt - st.leaderT, 0) / st.decay) * (s.lv ? 0.75 : 1);
+      if(age < 0.04) b += 0.6;
+      const fl = 1 - st.flicker * 0.5 * (Math.sin(t * 61 + s.step * 0.7) * 0.5 + 0.5);
+      if(b * fl > 0.004) out.push([s.a, s.b, s.w, b * fl]);
+    }
+    return {segs: out, flash: 0};
+  }
+  // chain lightning: hops between points over time
+  const r0 = rng(st.seed * 29 + 3), pts = [];
+  const n = Math.max(2, st.count + 1);
+  for(let i = 0; i < n; i++) pts.push([0.12 + 0.76 * (i / (n - 1)) + (r0() - 0.5) * 0.08, 0.25 + 0.5 * r0()]);
+  const per = Math.max(st.loopT, st.leaderT * n + st.decay * 2), lt = t % per;
+  return arcSet(t, (r, segs) => {
+    for(let i = 0; i < n - 1; i++){
+      const t0 = i * st.leaderT; if(lt < t0) break;
+      const age = lt - t0, b = age < st.leaderT ? 1.2 : Math.exp(-(age - st.leaderT) / st.decay);
+      if(b < 0.01) continue;
+      const start = segs.length;
+      mkArc(r, segs, pts[i], pts[i + 1], 2, 1);
+      for(let k = start; k < segs.length; k++) segs[k].lvB *= b;
+      segs.push({a: pts[i + 1], b: [pts[i + 1][0] + 0.0001, pts[i + 1][1]], w: 4 * Math.min(b, 1), lv: 0, lvB: b * 0.8});
+    }
+  });
+}
+
+/* ---------- WebGL ---------- */
+const cv = $('view');
+const gl = cv.getContext('webgl2', {premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false});
+if(!gl){ status('このブラウザはWebGL2に対応していません'); throw new Error('webgl2'); }
+const hasFloat = !!gl.getExtension('EXT_color_buffer_float');
+const IF = hasFloat ? gl.RGBA16F : gl.RGBA8, TY = hasFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+function prog(vsId, fsId){
+  const mk = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(fsId + ': ' + gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, $(vsId).textContent.trim())); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, $(fsId).textContent.trim())); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const c = {}; p.u = n => (n in c) ? c[n] : (c[n] = gl.getUniformLocation(p, n)); return p;
+}
+let PS, PB, PC;
+try { PS = prog('vs-seg', 'fs-seg'); PB = prog('vs-full', 'fs-blur'); PC = prog('vs-full', 'fs-comp'); }
+catch(e){ status('シェーダーのエラー: ' + e.message); throw e; }
+function target(w, h, internal = IF, type = TY){
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, gl.RGBA, type, null);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return {tex, fb, w, h, free(){ gl.deleteTexture(tex); gl.deleteFramebuffer(fb); }};
+}
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(1, 1);
+gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(2, 1);
+const emptyVao = gl.createVertexArray();
+const T = {};
+function targets(R){
+  if(T[R]) return T[R];
+  const l = target(R, R), lv = [];
+  for(let k = 1; k <= 3; k++){ const s = Math.max(8, R >> k); lv.push([target(s, s), target(s, s)]); }
+  return (T[R] = {line: l, lv});
+}
+const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+function fullPass(p, dst, set){
+  gl.bindVertexArray(emptyVao); gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
+  gl.viewport(0, 0, dst ? dst.w : gl.drawingBufferWidth, dst ? dst.h : gl.drawingBufferHeight);
+  set(); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function bindTex(p, name, tex, unit){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(p.u(name), unit); }
+// render the lightning at time t into dst (null = canvas), output size R
+function renderAt(t, dst, R, mode, bg){
+  const fr = frameAt(t), tg = targets(R);
+  const data = new Float32Array(fr.segs.length * 6), wpx = st.width / 512;
+  fr.segs.forEach((s, i) => { data.set([s[0][0], s[0][1], s[1][0], s[1][1], Math.max(s[2] * wpx, 0.6 / R), s[3]], i * 6); });
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+  gl.useProgram(PS); gl.bindFramebuffer(gl.FRAMEBUFFER, tg.line.fb); gl.viewport(0, 0, R, R);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform4f(PS.u('uView'), 0, 0, 1, 1); gl.uniform1f(PS.u('uPad'), wpx * 6 + 2 / R); gl.uniform1f(PS.u('uAA'), 1 / R);
+  gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+  if(fr.segs.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fr.segs.length);
+  gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
+  // glow pyramid
+  let src = tg.line;
+  tg.lv.forEach(([a, b], k) => {
+    const rad = st.gsize * (1 + k * 0.6);
+    fullPass(PB, a, () => { bindTex(PB, 'uSrc', src.tex, 0); gl.uniform2f(PB.u('uDir'), rad / a.w, 0); });
+    fullPass(PB, b, () => { bindTex(PB, 'uSrc', a.tex, 0); gl.uniform2f(PB.u('uDir'), 0, rad / a.h); });
+    src = b;
+  });
+  fullPass(PC, dst, () => {
+    bindTex(PC, 'uLine', tg.line.tex, 0); bindTex(PC, 'uG1', tg.lv[0][1].tex, 1); bindTex(PC, 'uG2', tg.lv[1][1].tex, 2); bindTex(PC, 'uG3', tg.lv[2][1].tex, 3);
+    gl.uniform3fv(PC.u('uCore'), hex3(st.core)); gl.uniform3fv(PC.u('uGlowC'), hex3(st.gcol));
+    gl.uniform1f(PC.u('uGlow'), st.glow); gl.uniform1f(PC.u('uFlash'), fr.flash * st.flash); gl.uniform1f(PC.u('uHot'), st.hot);
+    gl.uniform1i(PC.u('uMode'), mode); gl.uniform1i(PC.u('uBg'), bg);
+  });
+  return fr.segs.length;
+}
+
+/* ---------- UI ---------- */
+const panel = $('panel');
+let secNo = 0;
+function section(en, jp, open = true){
+  const d = document.createElement('details'); d.open = open;
+  d.innerHTML = `<summary><span class="no">${String(++secNo).padStart(2, '0')}</span><span class="tt"><span class="en">${en}</span><span class="jp">${jp}</span></span></summary>`;
+  panel.appendChild(d); return d;
+}
+const fmt = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
+const binders = [];
+function addParam(box, p){
+  const [id, label, , a, b, c] = p;
+  const row = document.createElement('div'); row.className = 'row';
+  const lab = document.createElement('label'); lab.textContent = label; lab.htmlFor = 'p_' + id; row.appendChild(lab);
+  let el;
+  if(a === 'sel'){
+    el = document.createElement('select'); b.forEach((t, i) => el.add(new Option(t, i)));
+    el.onchange = () => { st[id] = +el.value; changed(id); };
+    binders.push(() => { el.value = st[id]; });
+    row.appendChild(el); row.appendChild(document.createElement('span'));
+  } else if(a === 'color'){
+    el = document.createElement('input'); el.type = 'color';
+    el.oninput = () => { st[id] = el.value; changed(id); };
+    binders.push(() => { el.value = st[id]; });
+    row.appendChild(el); row.appendChild(document.createElement('span'));
+  } else {
+    el = document.createElement('input'); el.type = 'range'; el.min = a; el.max = b; el.step = c;
+    const out = document.createElement('output');
+    el.oninput = () => { st[id] = +el.value; out.textContent = fmt(st[id]); changed(id); };
+    binders.push(() => { el.value = st[id]; out.textContent = fmt(+st[id]); });
+    row.appendChild(el); row.appendChild(out);
+  }
+  el.id = 'p_' + id; box.appendChild(row); return row;
+}
+function addCheck(box, id, t){
+  const l = document.createElement('label'); l.className = 'check';
+  const c = document.createElement('input'); c.type = 'checkbox'; c.onchange = () => { st[id] = c.checked; save(); updDur(); };
+  binders.push(() => { c.checked = !!st[id]; });
+  l.appendChild(c); l.appendChild(document.createTextNode(t)); box.appendChild(l);
+}
+const note = (box, t) => { const n = document.createElement('p'); n.className = 'note'; n.textContent = t; box.appendChild(n); return n; };
+const h3 = (box, t) => { const h = document.createElement('h3'); h.textContent = t; box.appendChild(h); };
+{
+  const d = section('Preset', 'プリセット');
+  const g = document.createElement('div'); g.className = 'presets'; d.appendChild(g);
+  for(const [id, name, en, vals] of PRESETS){
+    const b = document.createElement('button'); b.innerHTML = '<small></small><span></span>';
+    b.querySelector('small').textContent = en; b.querySelector('span').textContent = name; b.dataset.id = id;
+    b.onclick = () => { pushHist(); const keep = {seed: st.seed, fRes: st.fRes, count2: st.count2, start: st.start, every: st.every, oColor: st.oColor, oAdd: st.oAdd, oAlpha: st.oAlpha, oLoop: st.oLoop, loopF: st.loopF, vidSec: st.vidSec, vidBg: st.vidBg}; st = Object.assign({}, DEF, vals, keep); st.preset = id; cache = {}; bindAll(); save(); simT = 0; };
+    g.appendChild(b);
+  }
+  note(d, 'プリセットを選んでから、下で好みに調整してね。「別の形にする」で、同じ設定のまま雷の形だけ変えられるよ。');
+}
+const markPreset = () => document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', b.dataset.id === st.preset));
+const MODE_USES = {ax: [0, 1, 2, 3, 4], ay: [0, 1, 2, 3, 4], bx: [0, 1], by: [0, 1], radius: [2, 3, 4], count: [1, 2, 3, 4, 5], leaderT: [0, 4, 5], decay: [0, 4, 5], restrike: [0], rgap: [0], fps: [1, 2, 3, 5], loopT: [0, 4, 5], flash: [0, 1, 2, 3, 4, 5]};
+const rows = {};
+for(const [key, en, jp] of SECTIONS){
+  const d = section(en, jp, key !== 'branch' || true);
+  for(const p of P) if(p[2] === key) rows[p[0]] = addParam(d, p);
+  if(key === 'shape') note(d, '落雷は始点（上）から終点（地面）へ伸びるよ。電弧は始点と終点の間、プラズマ・リング・地面を這う電気は始点を中心として使うよ。');
+  if(key === 'time') note(d, '落雷：伸びる → 地面に届いた瞬間に強く光る → 何回か再発光 → 消える、を「繰り返しの間隔」ごとにくり返すよ。電弧などは「形の切り替え」の速さでバチバチ形が変わるよ。');
+}
+function refreshRows(){ for(const id in MODE_USES){ if(rows[id]) rows[id].style.display = MODE_USES[id].includes(st.mode) ? '' : 'none'; } }
+{
+  const d = section('Export', '書き出し');
+  const ex = [
+    ['fRes', '1コマのサイズ', 'x', 'sel', ['128', '256', '512'], 1],
+    ['count2', 'コマ数', 'x', 'sel', ['16（4×4）', '25（5×5）', '36（6×6）', '64（8×8）'], 2],
+    ['start', '開始（秒）', 'x', 0, 6, 0.01, 0],
+    ['every', '何フレームおきに撮るか', 'x', 1, 8, 1, 1],
+  ];
+  const map = {fRes: [128, 256, 512], count2: [16, 25, 36, 64]};
+  for(const p of ex){
+    addParam(d, p);
+    if(map[p[0]]){ const el = $('p_' + p[0]); const arr = map[p[0]]; el.onchange = () => { st[p[0]] = arr[+el.value]; save(); updDur(); }; binders.pop(); binders.push(() => { el.value = Math.max(0, arr.indexOf(st[p[0]])); }); }
+  }
+  note(d, '').id = 'dur';
+  addCheck(d, 'oColor', 'カラー＋アルファ（ストレート）');
+  addCheck(d, 'oAdd', '加算用（黒背景・発光だけ）');
+  addCheck(d, 'oAlpha', 'アルファだけ（白黒）');
+  h3(d, 'Options');
+  addCheck(d, 'oLoop', 'ループさせる（最後から最初へなめらかにつなぐ）');
+  addParam(d, ['loopF', 'つなぎの長さ（割合）', 'x', 0.1, 0.5, 0.01, 0.25]);
+  const bs = document.createElement('div'); bs.className = 'btns';
+  const b = document.createElement('button'); b.className = 'btn pri'; b.id = 'export'; b.textContent = 'スプライトシートを書き出す';
+  b.onclick = exportSheets; bs.appendChild(b); d.appendChild(bs);
+  h3(d, 'Video');
+  addParam(d, ['vidSec', '動画の長さ（秒）', 'x', 1, 12, 0.5, 3]);
+  addParam(d, ['vidBg', '動画の背景', 'x', 'sel', ['黒', 'グレー'], 0]);
+  const bs2 = document.createElement('div'); bs2.className = 'btns';
+  const vb = document.createElement('button'); vb.className = 'btn'; vb.id = 'video'; vb.textContent = '動画（WebM）を書き出す';
+  vb.onclick = exportVideo; bs2.appendChild(vb); d.appendChild(bs2);
+  note(d, '雷は加算ブレンド向きの素材なので、UEでは「加算用」を Additive マテリアルで使うのがいちばん手軽だよ。カラー＋アルファは Translucent で重ねるとき用。');
+}
+function updDur(){
+  const total = st.count2 * st.every / 30;
+  $('dur').textContent = `撮影する範囲：${st.start.toFixed(2)}秒〜${(st.start + total).toFixed(2)}秒（30fps換算）`;
+}
+const HIST = [], REDO = []; let histTimer = 0;
+function pushHist(){ HIST.push(JSON.stringify(st)); if(HIST.length > 80) HIST.shift(); REDO.length = 0; }
+function bindAll(){ binders.forEach(f => f()); updDur(); markPreset(); refreshRows(); lastSnap = JSON.stringify(st); }
+const GEO = new Set(['mode', 'ax', 'ay', 'bx', 'by', 'radius', 'count', 'jag', 'detail', 'branch', 'blen', 'depth', 'restrike', 'rgap', 'taper', 'loopT']);
+function changed(id){
+  if(!histTimer){ HIST.push(lastSnap || JSON.stringify(st)); if(HIST.length > 80) HIST.shift(); REDO.length = 0; }
+  clearTimeout(histTimer); histTimer = setTimeout(() => { histTimer = 0; }, 600);
+  if(GEO.has(id)) cache = {};
+  if(id === 'mode') refreshRows();
+  st.preset = null; markPreset(); updDur(); save(); lastSnap = JSON.stringify(st);
+}
+
+/* ---------- loop ---------- */
+let playing = true, viewMode = 0, bgMode = 1, simT = 0, last = performance.now(), exporting = false;
+function draw(){ renderAt(simT, null, cv.width, viewMode, bgMode); $('time').textContent = simT.toFixed(2) + ' s'; }
+function loop(now){
+  const el = Math.min(0.1, (now - last) / 1000); last = now;
+  if(playing && !exporting) simT += el;
+  if(simT > 30) simT = 0;
+  if(!exporting) draw();
+  requestAnimationFrame(loop);
+}
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '一時停止' : '再生'; showFlip(false); };
+$('reset').onclick = () => { simT = 0; showFlip(false); };
+$('reseed').onclick = () => { pushHist(); st.seed = Math.floor(Math.random() * 99999) + 1; cache = {}; save(); simT = 0; };
+const segs = (id, fn) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => { $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(+b.dataset.v); });
+segs('segView', v => { viewMode = v; showFlip(false); });
+segs('segBg', v => { bgMode = v; });
+function undo(){ if(!HIST.length) return; REDO.push(JSON.stringify(st)); st = JSON.parse(HIST.pop()); cache = {}; bindAll(); save(); }
+function redo(){ if(!REDO.length) return; HIST.push(JSON.stringify(st)); st = JSON.parse(REDO.pop()); cache = {}; bindAll(); save(); }
+$('undo').onclick = undo; $('redo').onclick = redo;
+addEventListener('keydown', e => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); }
+});
+
+/* ---------- export ---------- */
+let flipFrames = null, flipTimer = 0;
+function readTarget(t){ const px = new Uint8Array(t.w * t.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }
+let downloads = null;
+if(window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+async function deliver(blob, filename){
+  if(downloads){
+    try { await downloads.save({filename, data: blob}); return true; }
+    catch(e){ if(e && e.code === 'declined'){ status('保存をキャンセルしました'); return false; } }
+  }
+  if(!(window.claude && typeof window.claude.use === 'function')){
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), {href: url, download: filename});
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
+  }
+  status('この画面では保存できませんでした'); return false;
+}
+async function exportSheets(){
+  const outs = [['oColor', 0, 'color'], ['oAdd', 1, 'additive'], ['oAlpha', 2, 'alpha']].filter(o => st[o[0]]);
+  if(!outs.length){ status('書き出す種類を1つ以上選んでね'); return; }
+  exporting = true; $('export').disabled = true; $('video').disabled = true;
+  try {
+    const F = st.fRes, cnt = st.count2, cols = Math.round(Math.sqrt(cnt)), W = cols * F;
+    const L = st.oLoop ? Math.max(2, Math.round(cnt * st.loopF)) : 0;
+    const frameT = target(F, F, gl.RGBA8, gl.UNSIGNED_BYTE);
+    const frames = outs.map(() => []);
+    for(let k = 0; k < cnt + L; k++){
+      const t = st.start + k * st.every / 30;
+      outs.forEach((o, si) => { renderAt(t, frameT, F, o[1], -1); frames[si].push(readTarget(frameT)); });
+      if(k % 6 === 0){ status(`描画中… ${k + 1} / ${cnt + L}`); await new Promise(r => setTimeout(r, 0)); }
+    }
+    frameT.free();
+    if(L) outs.forEach((o, si) => {
+      const fr = frames[si], straight = o[1] === 0;
+      for(let i = 0; i < L; i++){
+        const w = i / L, A = fr[i], B = fr[i + cnt], out = new Uint8Array(A.length);
+        for(let j = 0; j < A.length; j += 4){
+          if(straight){
+            const aA = A[j + 3] / 255, aB = B[j + 3] / 255, a = aB * (1 - w) + aA * w;
+            for(let c = 0; c < 3; c++){ const pm = B[j + c] * aB * (1 - w) + A[j + c] * aA * w; out[j + c] = a > 0 ? Math.min(255, pm / a) : 0; }
+            out[j + 3] = Math.round(a * 255);
+          } else for(let c = 0; c < 4; c++) out[j + c] = Math.round(B[j + c] * (1 - w) + A[j + c] * w);
+        }
+        fr[i] = out;
+      }
+      fr.length = cnt;
+    });
+    const sheets = outs.map(() => new Uint8Array(W * W * 4)); flipFrames = [];
+    for(let k = 0; k < cnt; k++){
+      const col = k % cols, row = Math.floor(k / cols);
+      outs.forEach((o, si) => {
+        const px = frames[si][k], sh = sheets[si];
+        for(let y = 0; y < F; y++){ const src = (F - 1 - y) * F * 4, dst = ((row * F + y) * W + col * F) * 4; sh.set(px.subarray(src, src + F * 4), dst); }
+        if(si === 0){ const img = new ImageData(F, F); for(let y = 0; y < F; y++) img.data.set(px.subarray((F - 1 - y) * F * 4, (F - y) * F * 4), y * F * 4); flipFrames.push(img); }
+      });
+    }
+    const base = `NoctaviaSpark_${st.preset || 'custom'}_${cols}x${cols}_${W}${st.oLoop ? '_loop' : ''}`;
+    for(let si = 0; si < outs.length; si++){
+      status('PNGを作成中… ' + outs[si][2]);
+      const blob = await encodePNG(W, W, sheets[si]);
+      if(!(await deliver(blob, `${base}_${outs[si][2]}.png`))) break;
+    }
+    status(`書き出し完了：${cols}×${cols}（${cnt}コマ）、${W}×${W}px${st.oLoop ? '、ループ' : ''}`);
+    $('flipBtn').disabled = false;
+  } catch(e){ console.error(e); status('書き出しに失敗しました: ' + e.message); }
+  finally { exporting = false; $('export').disabled = false; $('video').disabled = false; }
+}
+async function exportVideo(){
+  if(!window.MediaRecorder || !cv.captureStream){ status('このブラウザは動画の書き出しに対応していません'); return; }
+  exporting = true; $('export').disabled = true; $('video').disabled = true;
+  try {
+    const stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 16e6});
+    const chunks = []; rec.ondataavailable = e => { if(e.data.size) chunks.push(e.data); };
+    const done = new Promise(r => rec.onstop = r);
+    rec.start();
+    const n = Math.round(st.vidSec * 30), t0 = performance.now();
+    for(let f = 0; f < n; f++){
+      renderAt(st.start + f / 30, null, cv.width, 0, st.vidBg === 1 ? 2 : 0); gl.finish(); track.requestFrame && track.requestFrame();
+      const wait = t0 + (f + 1) * (1000 / 30) - performance.now();
+      await new Promise(r => setTimeout(r, Math.max(0, wait)));
+    }
+    rec.stop(); await done;
+    await deliver(new Blob(chunks, {type: 'video/webm'}), `NoctaviaSpark_${st.preset || 'custom'}_${st.vidSec}s.webm`);
+    status('動画の書き出し完了');
+  } catch(e){ console.error(e); status('動画の書き出しに失敗しました: ' + e.message); }
+  finally { exporting = false; $('export').disabled = false; $('video').disabled = false; }
+}
+function showFlip(on){
+  clearInterval(flipTimer);
+  $('flip').style.display = on ? 'block' : 'none'; $('view').style.display = on ? 'none' : 'block';
+  $('flipBtn').textContent = on ? 'プレビューに戻る' : '書き出し結果を再生';
+  if(!on || !flipFrames || !flipFrames.length) return;
+  const fc = $('flip'), F = flipFrames[0].width; fc.width = F; fc.height = F;
+  const ctx = fc.getContext('2d'); let i = 0;
+  const tmp = document.createElement('canvas'); tmp.width = F; tmp.height = F; const tctx = tmp.getContext('2d');
+  flipTimer = setInterval(() => { ctx.fillStyle = '#1c1a22'; ctx.fillRect(0, 0, F, F); tctx.putImageData(flipFrames[i], 0, 0); ctx.drawImage(tmp, 0, 0); i = (i + 1) % flipFrames.length; }, 1000 / 30);
+}
+$('flipBtn').onclick = () => showFlip($('flip').style.display !== 'block');
+
+bindAll();
+requestAnimationFrame(loop);
+window.__spark = {st: () => st, setPreset: id => document.querySelector(`.presets button[data-id="${id}"]`).click(), renderAt: t => { simT = t; draw(); }, pause: () => { playing = false; }, exportSheets};
+}
+</script>
+</body>
+</html>
