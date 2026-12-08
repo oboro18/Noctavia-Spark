@@ -263,6 +263,10 @@ const P = [
   ['sspeed', '火花の飛ぶ速さ', 'spark', 0.1, 2, 0.01, 0.7],
   ['slife', '火花の寿命（秒）', 'spark', 0.1, 1.5, 0.01, 0.45],
   ['impact', '着弾の強さ（落雷）', 'spark', 0, 1, 0.01, 0.0],
+  ['rot', '回転（度）', 'shape', -180, 180, 1, 0],
+  ['pivot', '回転の中心', 'shape', 'sel', ['画面の中心', '始点'], 0],
+  ['flipX', '左右反転', 'shape', 'sel', ['なし', 'あり'], 0],
+  ['flipY', '上下反転', 'shape', 'sel', ['なし', 'あり'], 0],
   ['imX', '画像の位置 X', 'shape', 0, 1, 0.01, 0.5],
   ['imY', '画像の位置 Y', 'shape', 0, 1, 0.01, 0.5],
   ['imS', '画像の大きさ', 'shape', 0.1, 1, 0.01, 0.7],
@@ -636,6 +640,20 @@ function fullPass(p, dst, set){
 }
 function bindTex(p, name, tex, unit){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(p.u(name), unit); }
 // render the lightning at time t into dst (null = canvas), output size R
+function pivotPt(){ return st.pivot ? (st.mode === 8 ? [st.imX, st.imY] : [st.ax, st.ay]) : [0.5, 0.5]; }
+function xform(p){
+  const C = pivotPt(); let x = p[0] - C[0], y = p[1] - C[1];
+  if(st.flipX) x = -x; if(st.flipY) y = -y;
+  const a = st.rot * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a);
+  return [C[0] + x * c - y * s2, C[1] + x * s2 + y * c];
+}
+function unxform(p){
+  const C = pivotPt(); let x = p[0] - C[0], y = p[1] - C[1];
+  const a = -st.rot * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a);
+  let rx = x * c - y * s2, ry = x * s2 + y * c;
+  if(st.flipX) rx = -rx; if(st.flipY) ry = -ry;
+  return [C[0] + rx, C[1] + ry];
+}
 function collect(t){
   const fr = frameAt(t); let segs = fr.segs;
   if(st.ghost > 0){
@@ -647,8 +665,10 @@ function renderAt(t, dst, R, mode, bg){
   const fr = collect(t), tg = targets(R);
   const data = new Float32Array(fr.segs.length * 6), wpx = st.width / 512;
   const tq = Math.floor(t * 30) * 0.37;
-  fr.segs.forEach((s, i) => {
-    const mx = (s[0][0] + s[1][0]) * 0.5, my = (s[0][1] + s[1][1]) * 0.5;
+  const doX = st.rot !== 0 || st.flipX || st.flipY;
+  fr.segs.forEach((s0, i) => {
+    const s = doX ? [xform(s0[0]), xform(s0[1]), s0[2], s0[3]] : s0;
+    const mx = (s0[0][0] + s0[1][0]) * 0.5, my = (s0[0][1] + s0[1][1]) * 0.5;
     const bk = 1 + st.bead * (vn2(mx * 60 + tq, my * 60) - 0.5) * 1.8;
     const wk = 1 + st.wvar * (vn2(mx * 18 + 7, my * 18 - tq) - 0.5) * 1.5;
     data.set([s[0][0], s[0][1], s[1][0], s[1][1], Math.max(s[2] * wpx * wk, 0.6 / R), Math.max(s[3] * bk, 0)], i * 6);
@@ -949,10 +969,13 @@ function showFlip(on){
 }
 $('flipBtn').onclick = () => showFlip($('flip').style.display !== 'block');
 
-function uvOf(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
+function uvOf(e){ const r = cv.getBoundingClientRect(); return unxform([(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]); }
 let dragging = false;
 cv.addEventListener('pointerdown', e => {
   if(!st.mouse) return; cv.setPointerCapture(e.pointerId); dragging = true; pushHist();
+  if(st.pivot === 1 && (st.rot || st.flipX || st.flipY)){ const r = cv.getBoundingClientRect(); const raw = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
+    if(st.mode === 8){ st.imX = raw[0]; st.imY = raw[1]; } else { st.ax = raw[0]; st.ay = raw[1]; if([0, 1, 6].includes(st.mode)){ const u2 = unxform(raw); st.bx = u2[0]; st.by = u2[1]; } }
+    cache = {}; bindAll(); save(); return; }
   const u = uvOf(e);
   if(st.mode === 8){ st.imX = u[0]; st.imY = u[1]; } else { st.ax = u[0]; st.ay = u[1]; if([0, 1, 6].includes(st.mode)){ st.bx = u[0]; st.by = u[1]; } }
   cache = {}; bindAll(); save();
